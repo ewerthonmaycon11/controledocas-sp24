@@ -447,35 +447,204 @@ def checklist_page():
 
     return render_template('checklist.html', itens=itens)
 
-@app.route('/api/doca/<int:numero>/checklist', methods=['POST'])
+@app.route('/api/doca/<int:numero>/update', methods=['POST'])
 @login_required
-def api_toggle_checklist(numero):
+def api_update_doca(numero):
     doca = Doca.query.filter_by(numero=numero).first_or_404()
     data = request.get_json() or {}
-    feito = bool(data.get('checklist_feito', True))
-    obs = str(data.get('checklist_obs', '') or '').strip()[:255]
-    agora_br = (datetime.utcnow() - timedelta(hours=3)).strftime('%d/%m/%Y %H:%M:%S')
+    
+    novo_status = data.get('status')
+    acao = data.get('acao', 'status')
 
-    if feito:
-        doca.checklist_feito = True
-        doca.checklist_usuario = current_user.username
-        doca.checklist_data_hora = agora_br
-        doca.checklist_obs = obs
-    else:
+    if acao == 'trocar_doca':
+        destino_num = int(data.get('doca_destino', 0) or 0)
+        if destino_num == doca.numero or destino_num <= 0:
+            return jsonify({'success': False, 'error': 'Selecione uma doca destino diferente.'}), 400
+
+        doca_destino = Doca.query.filter_by(numero=destino_num).first()
+        if not doca_destino:
+            return jsonify({'success': False, 'error': 'Doca destino não encontrada.'}), 404
+
+        if doca_destino.status == 'INOPERANTE':
+            return jsonify({'success': False, 'error': 'A doca destino está inoperante.'}), 400
+
+        if doca_destino.status == 'OCUPADA' and not data.get('forcar_troca', False):
+            return jsonify({'success': False, 'error': f'A Doca {destino_num} já está ocupada.'}), 409
+
+        doca_destino.status = 'OCUPADA'
+        doca_destino.nome = doca.nome or ''
+        doca_destino.regiao = doca.regiao or ''
+        doca_destino.placa = doca.placa or ''
+        doca_destino.chegada = doca.chegada or ''
+        doca_destino.eta = doca.eta or ''
+        doca_destino.cpt = doca.cpt or ''
+        doca_destino.cpt_datetime = doca.cpt_datetime or ''
+        doca_destino.usuario_atribuicao = doca.usuario_atribuicao or current_user.username
+        doca_destino.checklist_feito = bool(doca.checklist_feito)
+        doca_destino.checklist_usuario = doca.checklist_usuario or ''
+        doca_destino.checklist_data_hora = doca.checklist_data_hora or ''
+        doca_destino.checklist_obs = doca.checklist_obs or ''
+
+        doca.status = 'LIVRE'
+        doca.nome = ''
+        doca.regiao = ''
+        doca.placa = ''
+        doca.chegada = ''
+        doca.eta = ''
+        doca.cpt = ''
+        doca.cpt_datetime = ''
+        doca.usuario_atribuicao = ''
         doca.checklist_feito = False
         doca.checklist_usuario = ''
         doca.checklist_data_hora = ''
         doca.checklist_obs = ''
 
-    entrada_recente = HistoricoEntrada.query.filter_by(
-        doca_numero=doca.numero,
-        placa=doca.placa
-    ).order_by(HistoricoEntrada.id.desc()).first()
-    if entrada_recente:
-        entrada_recente.checklist_feito = doca.checklist_feito
-        entrada_recente.checklist_usuario = doca.checklist_usuario
-        entrada_recente.checklist_data_hora = doca.checklist_data_hora
-        entrada_recente.checklist_obs = doca.checklist_obs
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'doca': doca.to_dict(),
+            'doca_destino': doca_destino.to_dict()
+        })
+
+    if acao == 'editar' and doca.status == 'OCUPADA':
+        val_nome = data.get('nome', '')
+        val_regiao = data.get('regiao', '')
+        val_placa = data.get('placa', '')
+        val_chegada = data.get('chegada', '')
+        val_eta = data.get('eta', '')
+        val_cpt = data.get('cpt', '')
+        val_cpt_datetime = data.get('cpt_datetime', '')
+
+        doca.nome = val_nome.strip().upper() if isinstance(val_nome, str) else str(val_nome).strip().upper()
+        doca.regiao = val_regiao.strip().upper() if isinstance(val_regiao, str) else str(val_regiao).strip().upper()
+        doca.placa = val_placa.strip().upper() if isinstance(val_placa, str) else str(val_placa).strip().upper()
+        doca.chegada = val_chegada.strip() if isinstance(val_chegada, str) else str(val_chegada).strip()
+        doca.eta = val_eta.strip() if isinstance(val_eta, str) else str(val_eta).strip()
+        doca.cpt = val_cpt.strip().upper() if isinstance(val_cpt, str) else str(val_cpt).strip().upper()
+        doca.cpt_datetime = val_cpt_datetime.strip() if isinstance(val_cpt_datetime, str) else str(val_cpt_datetime).strip()
+
+        salvar_motorista_cadastro(doca.nome, doca.placa, doca.regiao)
+
+    elif novo_status in ['LIVRE', 'OCUPADA', 'INOPERANTE']:
+        if novo_status == 'LIVRE' and doca.status == 'OCUPADA':
+            horario_saida_agora = (datetime.utcnow() - timedelta(hours=3)).strftime('%H:%M:%S')
+            hist = HistoricoDoca(
+                doca_numero=doca.numero,
+                tipo=doca.tipo,
+                nome=doca.nome,
+                regiao=doca.regiao,
+                placa=doca.placa,
+                chegada=doca.chegada,
+                eta=doca.eta,
+                cpt=doca.cpt,
+                cpt_datetime=doca.cpt_datetime,
+                horario_saida=horario_saida_agora,
+                usuario_liberacao=current_user.username,
+                usuario_atribuicao=doca.usuario_atribuicao,
+                checklist_feito=bool(doca.checklist_feito),
+                checklist_usuario=doca.checklist_usuario or '',
+                checklist_data_hora=doca.checklist_data_hora or '',
+                checklist_obs=doca.checklist_obs or '',
+                data_registro=datetime.utcnow()
+            )
+            db.session.add(hist)
+
+            doca.nome = ''
+            doca.regiao = ''
+            doca.placa = ''
+            doca.chegada = ''
+            doca.eta = ''
+            doca.cpt = ''
+            doca.cpt_datetime = ''
+            doca.usuario_atribuicao = ''
+            doca.checklist_feito = False
+            doca.checklist_usuario = ''
+            doca.checklist_data_hora = ''
+            doca.checklist_obs = ''
+
+        elif novo_status == 'INOPERANTE':
+            if doca.status == 'OCUPADA':
+                horario_saida_agora = (datetime.utcnow() - timedelta(hours=3)).strftime('%H:%M:%S')
+                hist = HistoricoDoca(
+                    doca_numero=doca.numero,
+                    tipo=doca.tipo,
+                    nome=doca.nome,
+                    regiao=doca.regiao,
+                    placa=doca.placa,
+                    chegada=doca.chegada,
+                    eta=doca.eta,
+                    cpt=doca.cpt,
+                    cpt_datetime=doca.cpt_datetime,
+                    horario_saida=horario_saida_agora,
+                    usuario_liberacao=current_user.username,
+                    usuario_atribuicao=doca.usuario_atribuicao,
+                    checklist_feito=bool(doca.checklist_feito),
+                    checklist_usuario=doca.checklist_usuario or '',
+                    checklist_data_hora=doca.checklist_data_hora or '',
+                    checklist_obs=doca.checklist_obs or '',
+                    data_registro=datetime.utcnow()
+                )
+                db.session.add(hist)
+
+            doca.nome = ''
+            doca.regiao = ''
+            doca.placa = ''
+            doca.chegada = ''
+            doca.eta = ''
+            doca.cpt = ''
+            doca.cpt_datetime = ''
+            doca.usuario_atribuicao = ''
+            doca.checklist_feito = False
+            doca.checklist_usuario = ''
+            doca.checklist_data_hora = ''
+            doca.checklist_obs = ''
+
+        elif novo_status == 'OCUPADA':
+            val_nome = data.get('nome', '')
+            val_regiao = data.get('regiao', '')
+            val_placa = data.get('placa', '')
+            val_chegada = data.get('chegada', '')
+            val_eta = data.get('eta', '')
+            val_cpt = data.get('cpt', '')
+            val_cpt_datetime = data.get('cpt_datetime', '')
+
+            doca.nome = val_nome.strip().upper() if isinstance(val_nome, str) else str(val_nome).strip().upper()
+            doca.regiao = val_regiao.strip().upper() if isinstance(val_regiao, str) else str(val_regiao).strip().upper()
+            doca.placa = val_placa.strip().upper() if isinstance(val_placa, str) else str(val_placa).strip().upper()
+            doca.chegada = val_chegada.strip() if isinstance(val_chegada, str) else str(val_chegada).strip()
+            doca.eta = val_eta.strip() if isinstance(val_eta, str) else str(val_eta).strip()
+            doca.cpt = val_cpt.strip().upper() if isinstance(val_cpt, str) else str(val_cpt).strip().upper()
+            doca.cpt_datetime = val_cpt_datetime.strip() if isinstance(val_cpt_datetime, str) else str(val_cpt_datetime).strip()
+            
+            usuario_atual = current_user.username
+            doca.usuario_atribuicao = usuario_atual
+            doca.checklist_feito = False
+            doca.checklist_usuario = ''
+            doca.checklist_data_hora = ''
+            doca.checklist_obs = ''
+
+            salvar_motorista_cadastro(doca.nome, doca.placa, doca.regiao)
+
+            hist_entrada = HistoricoEntrada(
+                doca_numero=doca.numero,
+                tipo=doca.tipo,
+                nome=doca.nome,
+                regiao=doca.regiao,
+                placa=doca.placa,
+                chegada=doca.chegada,
+                eta=doca.eta,
+                cpt=doca.cpt,
+                cpt_datetime=doca.cpt_datetime,
+                usuario_atribuicao=usuario_atual,
+                checklist_feito=False,
+                checklist_usuario='',
+                checklist_data_hora='',
+                checklist_obs='',
+                data_registro=datetime.utcnow()
+            )
+            db.session.add(hist_entrada)
+
+        doca.status = novo_status
 
     db.session.commit()
     return jsonify({'success': True, 'doca': doca.to_dict()})
