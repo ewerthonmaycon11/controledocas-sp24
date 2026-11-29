@@ -219,11 +219,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return String(valor || '').replace(/\D+/g, '');
     }
 
-    
     function montarMensagemPlg() {
         const nome = (nomeInput.value || '').trim().toUpperCase() || 'NOME DO MOTORISTA';
         const cpf = apenasDigitos(cpfInput.value) || 'CPF';
-        return `${nome}\n${cpf}\nCARREGAMENTO SHOPEE PODE LIBERAR ACESSO DIÁRIO`;
+        return `${nome}\n${cpf}\nPODE LIBERAR ACESSO DIÁRIO`;
     }
 
     function atualizarPrevia() {
@@ -262,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Array.from(dropdownEl.querySelectorAll('.plg-dropdown-item')).forEach((btn, idx) => {
             btn.addEventListener('mousedown', (e) => {
                 e.preventDefault();
-                aplicRegistro(lista[idx]);
+                aplicarRegistro(lista[idx]);
             });
         });
 
@@ -374,3 +373,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 {% endblock %}
+```[cite: 7]
+
+Guarde este conteúdo em `templates/liberacao_plg.html` e envie para o repositório para publicar no Render[cite: 10].
