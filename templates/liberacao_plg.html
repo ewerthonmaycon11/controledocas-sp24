@@ -219,10 +219,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return String(valor || '').replace(/\D+/g, '');
     }
 
+    
     function montarMensagemPlg() {
         const nome = (nomeInput.value || '').trim().toUpperCase() || 'NOME DO MOTORISTA';
         const cpf = apenasDigitos(cpfInput.value) || 'CPF';
-        return `${nome}\n${cpf}\nPODE LIBERAR ACESSO DIÁRIO`;
+        return `${nome}\n${cpf}\nCARREGAMENTO SHOPEE PODE LIBERAR ACESSO DIÁRIO`;
     }
 
     function atualizarPrevia() {
