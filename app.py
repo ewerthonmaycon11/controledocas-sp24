@@ -33,6 +33,22 @@ class User(UserMixin, db.Model):
     is_admin = db.Column(db.Boolean, default=False)
     is_approved = db.Column(db.Boolean, default=False)
 
+class Motorista(db.Model):
+    __tablename__ = 'motoristas'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(100), nullable=False, index=True)
+    placa = db.Column(db.String(20), nullable=False, unique=True, index=True)
+    regiao = db.Column(db.String(100), nullable=True, default='')
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'nome': self.nome or '',
+            'placa': self.placa or '',
+            'regiao': self.regiao or ''
+        }
+
 class Doca(db.Model):
     __tablename__ = 'docas'
     id = db.Column(db.Integer, primary_key=True)
@@ -163,6 +179,29 @@ class HistoricoEntrada(db.Model):
 def load_user(user_id):
     return db.session.get(User, int(user_id))
 
+def salvar_motorista_cadastro(nome, placa, regiao):
+    nome_limpo = (nome or '').strip().upper()
+    placa_limpa = (placa or '').strip().upper()
+    regiao_limpa = (regiao or '').strip().upper()
+
+    if not placa_limpa or not nome_limpo:
+        return
+
+    motorista = Motorista.query.filter_by(placa=placa_limpa).first()
+    if motorista:
+        motorista.nome = nome_limpo
+        if regiao_limpa:
+            motorista.regiao = regiao_limpa
+        motorista.atualizado_em = datetime.utcnow()
+    else:
+        novo_motorista = Motorista(
+            nome=nome_limpo,
+            placa=placa_limpa,
+            regiao=regiao_limpa,
+            atualizado_em=datetime.utcnow()
+        )
+        db.session.add(novo_motorista)
+
 def limpar_historicos_antigos():
     limite = datetime.utcnow() - timedelta(days=60)
     HistoricoDoca.query.filter(HistoricoDoca.data_registro < limite).delete()
@@ -282,7 +321,6 @@ def index():
         termo_busca=q
     )
 
-
 @app.route('/outbound')
 @login_required
 def outbound_page():
@@ -366,6 +404,27 @@ def api_toggle_checklist(numero):
 
     db.session.commit()
     return jsonify({'success': True, 'doca': doca.to_dict()})
+
+@app.route('/api/motoristas/buscar')
+@login_required
+def buscar_motoristas():
+    termo = (request.args.get('q') or '').strip().upper()
+    if len(termo) < 2:
+        return jsonify([])
+
+    resultados = (
+        Motorista.query
+        .filter(
+            or_(
+                Motorista.nome.ilike(f'%{termo}%'),
+                Motorista.placa.ilike(f'%{termo}%')
+            )
+        )
+        .order_by(Motorista.atualizado_em.desc())
+        .limit(10)
+        .all()
+    )
+    return jsonify([m.to_dict() for m in resultados])
 
 @app.route('/graficos')
 @login_required
@@ -847,6 +906,8 @@ def api_update_doca(numero):
         doca.cpt = val_cpt.strip().upper() if isinstance(val_cpt, str) else str(val_cpt).strip().upper()
         doca.cpt_datetime = val_cpt_datetime.strip() if isinstance(val_cpt_datetime, str) else str(val_cpt_datetime).strip()
 
+        salvar_motorista_cadastro(doca.nome, doca.placa, doca.regiao)
+
     elif novo_status in ['LIVRE', 'OCUPADA']:
         if novo_status == 'LIVRE' and doca.status == 'OCUPADA':
             horario_saida_agora = (datetime.utcnow() - timedelta(hours=3)).strftime('%H:%M:%S')
@@ -907,6 +968,8 @@ def api_update_doca(numero):
             doca.checklist_usuario = ''
             doca.checklist_data_hora = ''
             doca.checklist_obs = ''
+
+            salvar_motorista_cadastro(doca.nome, doca.placa, doca.regiao)
 
             hist_entrada = HistoricoEntrada(
                 doca_numero=doca.numero,
