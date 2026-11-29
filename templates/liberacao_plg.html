@@ -1,0 +1,375 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .plg-wrapper {
+        max-width: 680px;
+        margin: 0 auto;
+    }
+
+    .plg-header {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .plg-header h2 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 900;
+        letter-spacing: 1.2px;
+        color: #38bdf8;
+        text-transform: uppercase;
+    }
+
+    .plg-header p {
+        margin: 0.3rem 0 0 0;
+        font-size: 0.82rem;
+        color: #94a3b8;
+    }
+
+    .plg-card {
+        background: linear-gradient(160deg, rgba(22, 34, 56, 0.92) 0%, rgba(11, 18, 32, 0.97) 100%);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 18px 40px -15px rgba(0, 0, 0, 0.85);
+        position: relative;
+    }
+
+    .plg-field-group {
+        margin-bottom: 1.1rem;
+        position: relative;
+    }
+
+    .plg-label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        color: #cbd5e1;
+        margin-bottom: 0.45rem;
+        text-transform: uppercase;
+    }
+
+    .plg-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(9, 13, 22, 0.9);
+        color: #f8fafc;
+        font-size: 0.95rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .plg-input:focus {
+        outline: none;
+        border-color: #38bdf8;
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .plg-dropdown {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: #0f172a;
+        border: 1px solid rgba(56, 189, 248, 0.55);
+        border-radius: 10px;
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.88);
+        max-height: 220px;
+        overflow-y: auto;
+        z-index: 9999;
+        display: none;
+    }
+
+    .plg-dropdown-item {
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        padding: 10px 12px;
+        color: #f8fafc;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .plg-dropdown-item:last-child {
+        border-bottom: none;
+    }
+
+    .plg-dropdown-item:hover {
+        background: rgba(56, 189, 248, 0.15);
+    }
+
+    .plg-preview-box {
+        margin-top: 1rem;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 12px 14px;
+    }
+
+    .plg-preview-title {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        margin-bottom: 6px;
+    }
+
+    .plg-preview-text {
+        white-space: pre-line;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #f8fafc;
+        line-height: 1.45;
+    }
+
+    .plg-btn-whatsapp {
+        margin-top: 1.25rem;
+        width: 100%;
+        padding: 13px 18px;
+        border-radius: 10px;
+        border: none;
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: #05130a;
+        font-size: 0.92rem;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .plg-btn-whatsapp:hover:not(:disabled) {
+        filter: brightness(1.08);
+    }
+
+    .plg-btn-whatsapp:disabled {
+        opacity: 0.65;
+        cursor: wait;
+    }
+
+    .plg-status-msg {
+        margin-top: 0.75rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        min-height: 1.1rem;
+    }
+</style>
+
+<div class="plg-wrapper">
+    <div class="plg-header">
+        <h2>LIBERAÇÃO PLG</h2>
+        <p>Digite ao menos 2 letras do nome ou 2 dígitos do CPF para autocompletar e enviar ao WhatsApp</p>
+    </div>
+
+    <div class="plg-card">
+        <div class="plg-field-group">
+            <label for="plg-nome" class="plg-label">Nome do Motorista</label>
+            <input type="text" id="plg-nome" class="plg-input" placeholder="Ex: JOÃO DA SILVA" autocomplete="off" maxlength="120">
+            <div id="plg-nome-dropdown" class="plg-dropdown"></div>
+        </div>
+
+        <div class="plg-field-group">
+            <label for="plg-cpf" class="plg-label">CPF</label>
+            <input type="text" id="plg-cpf" class="plg-input" placeholder="Ex: 12345678900" autocomplete="off" maxlength="20">
+            <div id="plg-cpf-dropdown" class="plg-dropdown"></div>
+        </div>
+
+        <div class="plg-preview-box">
+            <div class="plg-preview-title">Prévia da Mensagem</div>
+            <div id="plg-preview" class="plg-preview-text">NOME DO MOTORISTA
+CPF
+PODE LIBERAR ACESSO DIÁRIO</div>
+        </div>
+
+        <button type="button" id="plg-send-whatsapp" class="plg-btn-whatsapp">
+            📤 Enviar para WhatsApp
+        </button>
+
+        <div id="plg-status" class="plg-status-msg" style="color: #34d399;"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const nomeInput = document.getElementById('plg-nome');
+    const cpfInput = document.getElementById('plg-cpf');
+    const nomeDropdown = document.getElementById('plg-nome-dropdown');
+    const cpfDropdown = document.getElementById('plg-cpf-dropdown');
+    const previewEl = document.getElementById('plg-preview');
+    const sendBtn = document.getElementById('plg-send-whatsapp');
+    const statusEl = document.getElementById('plg-status');
+
+    let debounceTimer = null;
+
+    function apenasDigitos(valor) {
+        return String(valor || '').replace(/\D+/g, '');
+    }
+
+    function montarMensagemPlg() {
+        const nome = (nomeInput.value || '').trim().toUpperCase() || 'NOME DO MOTORISTA';
+        const cpf = apenasDigitos(cpfInput.value) || 'CPF';
+        return `${nome}\n${cpf}\nPODE LIBERAR ACESSO DIÁRIO`;
+    }
+
+    function atualizarPrevia() {
+        previewEl.textContent = montarMensagemPlg();
+    }
+
+    function esconderDropdowns() {
+        nomeDropdown.style.display = 'none';
+        nomeDropdown.innerHTML = '';
+        cpfDropdown.style.display = 'none';
+        cpfDropdown.innerHTML = '';
+    }
+
+    function aplicarRegistro(item) {
+        if (!item) return;
+        if (item.nome) nomeInput.value = item.nome.toUpperCase();
+        if (item.cpf) cpfInput.value = apenasDigitos(item.cpf);
+        atualizarPrevia();
+        esconderDropdowns();
+    }
+
+    function renderizarSugestoes(dropdownEl, lista) {
+        if (!lista || !lista.length) {
+            dropdownEl.style.display = 'none';
+            dropdownEl.innerHTML = '';
+            return;
+        }
+
+        dropdownEl.innerHTML = lista.map((item, idx) => `
+            <button type="button" class="plg-dropdown-item" data-idx="${idx}">
+                <span style="font-weight: 800; color: #38bdf8;">${item.nome}</span>
+                <span style="font-weight: 800; color: #facc15;">${item.cpf}</span>
+            </button>
+        `).join('');
+
+        Array.from(dropdownEl.querySelectorAll('.plg-dropdown-item')).forEach((btn, idx) => {
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                aplicRegistro(lista[idx]);
+            });
+        });
+
+        dropdownEl.style.display = 'block';
+    }
+
+    async function buscarSugestoes(termo, campoOrigem) {
+        const limpo = String(termo || '').trim().toUpperCase();
+        if (limpo.length < 2) {
+            esconderDropdowns();
+            return;
+        }
+
+        try {
+            const resp = await fetch(`/api/liberacao-plg/buscar?q=${encodeURIComponent(limpo)}`);
+            if (!resp.ok) return;
+            const lista = await resp.json();
+            if (!Array.isArray(lista)) return;
+
+            const digitosDigitados = apenasDigitos(limpo);
+            const exato = lista.find((item) =>
+                (campoOrigem === 'cpf' && digitosDigitados.length >= 3 && apenasDigitos(item.cpf) === digitosDigitados) ||
+                (campoOrigem === 'nome' && String(item.nome || '').toUpperCase() === limpo)
+            );
+
+            if (exato) {
+                aplicarRegistro(exato);
+                return;
+            }
+
+            if (campoOrigem === 'nome') {
+                cpfDropdown.style.display = 'none';
+                renderizarSugestoes(nomeDropdown, lista);
+            } else {
+                nomeDropdown.style.display = 'none';
+                renderizarSugestoes(cpfDropdown, lista);
+            }
+        } catch (err) {
+            console.error('Erro ao buscar sugestões PLG:', err);
+        }
+    }
+
+    nomeInput.addEventListener('input', () => {
+        atualizarPrevia();
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            buscarSugestoes(nomeInput.value, 'nome');
+        }, 160);
+    });
+
+    cpfInput.addEventListener('input', () => {
+        const somDigitos = apenasDigitos(cpfInput.value);
+        cpfInput.value = somDigitos;
+        atualizarPrevia();
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            buscarSugestoes(somDigitos, 'cpf');
+        }, 160);
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.plg-field-group')) {
+            esconderDropdowns();
+        }
+    });
+
+    sendBtn.addEventListener('click', async () => {
+        const nome = (nomeInput.value || '').trim().toUpperCase();
+        const cpf = apenasDigitos(cpfInput.value);
+
+        if (!nome || !cpf) {
+            statusEl.style.color = '#fb7185';
+            statusEl.textContent = 'Preencha o nome do motorista e o CPF antes de enviar.';
+            return;
+        }
+
+        sendBtn.disabled = true;
+        statusEl.style.color = '#38bdf8';
+        statusEl.textContent = 'Salvando motorista e CPF...';
+
+        try {
+            const resp = await fetch('/api/liberacao-plg/salvar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nome, cpf })
+            });
+            const data = await resp.json();
+
+            if (!resp.ok || !data.success) {
+                statusEl.style.color = '#fb7185';
+                statusEl.textContent = data.error || 'Erro ao salvar registro.';
+                return;
+            }
+
+            statusEl.style.color = '#34d399';
+            statusEl.textContent = 'Salvo automaticamente! Abrindo WhatsApp...';
+
+            const mensagem = `${nome}\n${cpf}\nPODE LIBERAR ACESSO DIÁRIO`;
+            const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        } catch (err) {
+            console.error('Erro ao salvar/enviar WhatsApp PLG:', err);
+            statusEl.style.color = '#fb7185';
+            statusEl.textContent = 'Erro de conexão ao salvar.';
+        } finally {
+            sendBtn.disabled = false;
+        }
+    });
+});
+</script>
+{% endblock %}
