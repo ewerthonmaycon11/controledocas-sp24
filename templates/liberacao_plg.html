@@ -192,7 +192,7 @@
             <div class="plg-preview-title">Prévia da Mensagem</div>
             <div id="plg-preview" class="plg-preview-text">NOME DO MOTORISTA
 CPF
-PODE LIBERAR ACESSO DIÁRIO</div>
+CARREGAMENTO SHOPEE PODE LIBERAR ACESSO DIÁRIO</div>
         </div>
 
         <button type="button" id="plg-send-whatsapp" class="plg-btn-whatsapp">
@@ -222,7 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function montarMensagemPlg() {
         const nome = (nomeInput.value || '').trim().toUpperCase() || 'NOME DO MOTORISTA';
         const cpf = apenasDigitos(cpfInput.value) || 'CPF';
-        return `${nome}\n${cpf}\nPODE LIBERAR ACESSO DIÁRIO`;
+        return `${nome}\n${cpf}\nCARREGAMENTO SHOPEE PODE LIBERAR ACESSO DIÁRIO`;
     }
 
     function atualizarPrevia() {
@@ -359,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
             statusEl.style.color = '#34d399';
             statusEl.textContent = 'Salvo automaticamente! Abrindo WhatsApp...';
 
-            const mensagem = `${nome}\n${cpf}\nPODE LIBERAR ACESSO DIÁRIO`;
+            const mensagem = `${nome}\n${cpf}\nCARREGAMENTO SHOPEE PODE LIBERAR ACESSO DIÁRIO`;
             const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
             window.open(url, '_blank', 'noopener,noreferrer');
         } catch (err) {
@@ -373,6 +373,3 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 {% endblock %}
-```[cite: 7]
-
-Guarde este conteúdo em `templates/liberacao_plg.html` e envie para o repositório para publicar no Render[cite: 10].
