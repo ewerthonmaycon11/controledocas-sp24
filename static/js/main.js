@@ -131,6 +131,152 @@ function limparAlertasChecklistDoca(numero) {
     }
 }
 
+/* --- MENU DE OPÇÕES NO TOPO DA DOCA (TROCAR DOCA / DOCA INOPERANTE) --- */
+function toggleMenuDoca(numero, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    document.querySelectorAll('.doca-options-dropdown.open').forEach((el) => {
+        if (el.id !== `menu-doca-${numero}`) el.classList.remove('open');
+    });
+    const menu = document.getElementById(`menu-doca-${numero}`);
+    if (menu) menu.classList.toggle('open');
+}
+
+function abrirSeletorTrocarDoca(numero, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const menu = document.getElementById(`menu-doca-${numero}`);
+    if (menu) menu.classList.remove('open');
+
+    document.querySelectorAll('.trocar-doca-box.open').forEach((el) => {
+        if (el.id !== `trocar-box-${numero}`) el.classList.remove('open');
+    });
+
+    const box = document.getElementById(`trocar-box-${numero}`);
+    if (box) box.classList.add('open');
+}
+
+function fecharSeletorTrocarDoca(numero, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const box = document.getElementById(`trocar-box-${numero}`);
+    if (box) box.classList.remove('open');
+}
+
+async function marcarDocaInoperante(numero, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const menu = document.getElementById(`menu-doca-${numero}`);
+    if (menu) menu.classList.remove('open');
+
+    const card = document.getElementById(`doca-card-${numero}`);
+    const jaInoperante = card && card.getAttribute('data-status') === 'INOPERANTE';
+    const proximoStatus = jaInoperante ? 'LIVRE' : 'INOPERANTE';
+
+    try {
+        const resp = await fetch(`/api/doca/${numero}/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: proximoStatus, acao: 'status' })
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success && data.doca) {
+            limparAlertasChecklistDoca(numero);
+            atualizarCardNaTela(data.doca);
+            fetchDocasStatus();
+        } else {
+            alert((data && data.error) || 'Não foi possível alterar o status da doca.');
+        }
+    } catch (err) {
+        console.error('Erro ao alterar status inoperante:', err);
+    }
+}
+
+async function confirmarTrocarDoca(numero, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const selectEl = document.getElementById(`select-destino-${numero}`);
+    const destino = selectEl ? Number(selectEl.value) : 0;
+    if (!destino) {
+        alert('Selecione uma doca destino.');
+        return;
+    }
+
+    try {
+        let resp = await fetch(`/api/doca/${numero}/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                acao: 'trocar_doca',
+                doca_destino: destino,
+                forcar_troca: false
+            })
+        });
+        let data = await resp.json();
+
+        if (resp.status === 409) {
+            const confirmarSobrescrita = confirm(`A Doca ${destino} já está ocupada. Deseja substituir mesmo assim?`);
+            if (!confirmarSobrescrita) return;
+
+            resp = await fetch(`/api/doca/${numero}/update`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    acao: 'trocar_doca',
+                    doca_destino: destino,
+                    forcar_troca: true
+                })
+            });
+            data = await resp.json();
+        }
+
+        if (resp.ok && data.success) {
+            fecharSeletorTrocarDoca(numero);
+            limparAlertasChecklistDoca(numero);
+            if (data.doca) atualizarCardNaTela(data.doca);
+            if (data.doca_destino) atualizarCardNaTela(data.doca_destino);
+            fetchDocasStatus();
+        } else {
+            alert((data && data.error) || 'Não foi possível trocar de doca.');
+        }
+    } catch (err) {
+        console.error('Erro ao trocar doca:', err);
+    }
+}
+
+function atualizarOpcoesSelectsTroca(docas) {
+    if (!Array.isArray(docas)) return;
+    document.querySelectorAll('.select-destino-doca').forEach((sel) => {
+        const origem = Number(sel.getAttribute('data-origem'));
+        const valorAtual = sel.value;
+        const disponiveis = docas.filter((d) => d.numero !== origem && d.status !== 'INOPERANTE');
+        sel.innerHTML = disponiveis
+            .map((d) => `<option value="${d.numero}">Doca ${d.numero} (${d.tipo}) - ${d.status}</option>`)
+            .join('');
+        if (valorAtual && disponiveis.some((d) => String(d.numero) === String(valorAtual))) {
+            sel.value = valorAtual;
+        }
+    });
+}
+
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.doca-top-menu-wrap')) {
+        document.querySelectorAll('.doca-options-dropdown.open').forEach((el) => {
+            el.classList.remove('open');
+        });
+    }
+});
+
 function garantirModalChecklist() {
     let overlay = document.getElementById('checklist-modal-overlay');
     if (overlay) return overlay;
@@ -415,7 +561,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.body.addEventListener('click', (e) => {
-        if (e.target.closest('input') || e.target.closest('button') || e.target.closest('form')) {
+        if (e.target.closest('input') || e.target.closest('button') || e.target.closest('form') || e.target.closest('select') || e.target.closest('.trocar-doca-box') || e.target.closest('.doca-top-menu-wrap')) {
             return;
         }
 
@@ -424,6 +570,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const status = card.getAttribute('data-status');
         const numero = card.getAttribute('data-numero');
+
+        if (status === 'INOPERANTE') {
+            return;
+        }
 
         if (status === 'LIVRE') {
             const form = document.getElementById(`form-${numero}`);
@@ -503,6 +653,41 @@ document.addEventListener('DOMContentLoaded', () => {
             const card = checklistBtn.closest('.dock-card');
             const numero = checklistBtn.getAttribute('data-doca') || (card && card.getAttribute('data-numero'));
             if (numero) abrirModalChecklist(numero);
+            return;
+        }
+
+        const menuOptionsBtn = e.target.closest('.btn-doca-options');
+        if (menuOptionsBtn) {
+            const numero = menuOptionsBtn.getAttribute('data-numero');
+            if (numero) toggleMenuDoca(numero, e);
+            return;
+        }
+
+        const openTrocarBtn = e.target.closest('.js-open-trocar-doca');
+        if (openTrocarBtn) {
+            const numero = openTrocarBtn.getAttribute('data-numero');
+            if (numero) abrirSeletorTrocarDoca(numero, e);
+            return;
+        }
+
+        const cancelTrocarBtn = e.target.closest('.js-cancel-trocar-doca');
+        if (cancelTrocarBtn) {
+            const numero = cancelTrocarBtn.getAttribute('data-numero');
+            if (numero) fecharSeletorTrocarDoca(numero, e);
+            return;
+        }
+
+        const confirmTrocarBtn = e.target.closest('.js-confirm-trocar-doca');
+        if (confirmTrocarBtn) {
+            const numero = confirmTrocarBtn.getAttribute('data-numero');
+            if (numero) confirmarTrocarDoca(numero, e);
+            return;
+        }
+
+        const toggleInoperanteBtn = e.target.closest('.js-toggle-inoperante');
+        if (toggleInoperanteBtn) {
+            const numero = toggleInoperanteBtn.getAttribute('data-numero');
+            if (numero) marcarDocaInoperante(numero, e);
             return;
         }
 
@@ -730,7 +915,7 @@ function gerarHtmlAcoesOcupada(doca) {
     const regiao = doca.regiao || 'NÃO INFORMADA';
     const placa = doca.placa || 'NÃO INFORMADA';
     const chegada = doca.chegada || 'NÃO INFORMADA';
-    const eta = doca.eta || 'NÃO INFORMADA';
+    const eta = doca.eta || 'NÃO INFORMADO';
     const cpt = doca.cpt || 'NÃO INFORMADO';
 
     return `
@@ -891,6 +1076,13 @@ function atualizarCardNaTela(doca) {
         statusTextEl.innerText = doca.status;
     }
 
+    const optInoperanteEl = document.getElementById(`opt-inoperante-${doca.numero}`);
+    if (optInoperanteEl) {
+        optInoperanteEl.innerText = doca.status === 'INOPERANTE'
+            ? '✅ Liberar Doca Inoperante'
+            : '🚫 Doca Inoperante';
+    }
+
     const checklistFeito = Boolean(doca.checklist_feito);
     const plateDisplay = document.getElementById(`plate-display-${doca.numero}`);
     if (plateDisplay) {
@@ -908,7 +1100,10 @@ function atualizarCardNaTela(doca) {
 
         const modoDetalhado = plateDisplay.getAttribute('data-detalhes') === 'true';
 
-        if (doca.status === 'OCUPADA') {
+        if (doca.status === 'INOPERANTE') {
+            plateDisplay.innerHTML = `<span class="plate-placeholder" style="color: #fb923c; font-weight: 800;">🚫 DOCA BLOQUEADA / INOPERANTE</span>`;
+            plateDisplay.removeAttribute('data-detalhes');
+        } else if (doca.status === 'OCUPADA') {
             if (modoDetalhado) {
                 plateDisplay.innerHTML = `
                     <span class="plate-label">NOME:</span>
@@ -961,7 +1156,11 @@ function atualizarCardNaTela(doca) {
     const temPermissao = adminControls && (adminControls.innerHTML.trim() !== '');
 
     if (adminControls && temPermissao) {
-        if (doca.status === 'OCUPADA') {
+        if (doca.status === 'INOPERANTE') {
+            adminControls.innerHTML = `
+                <button type="button" class="btn-action js-toggle-inoperante" data-numero="${doca.numero}" style="background: #f97316; color: #090d16; font-weight: 900;">Desbloquear Doca</button>
+            `;
+        } else if (doca.status === 'OCUPADA') {
             adminControls.innerHTML = gerarHtmlAcoesOcupada(doca);
         } else {
             adminControls.innerHTML = `
@@ -1007,6 +1206,8 @@ async function fetchDocasStatus() {
         if (!response.ok) return;
 
         const docas = await response.json();
+        atualizarOpcoesSelectsTroca(docas);
+
         let livres = 0;
         let ocupadas = 0;
 
@@ -1045,7 +1246,7 @@ async function fetchDocasStatus() {
                     shareBtn.dataset.regiao = doca.regiao || 'NÃO INFORMADA';
                     shareBtn.dataset.placa = doca.placa || 'NÃO INFORMADA';
                     shareBtn.dataset.chegada = doca.chegada || 'NÃO INFORMADA';
-                    shareBtn.dataset.eta = doca.eta || 'NÃO INFORMADA';
+                    shareBtn.dataset.eta = doca.eta || 'NÃO INFORMADO';
                     shareBtn.dataset.cpt = doca.cpt || 'NÃO INFORMADO';
                 }
 
@@ -1172,18 +1373,19 @@ function formatarMensagemWhatsApp(dados) {
         'Pátio Outbound Carregamento:',
         '',
         `⚪ NOME: ${dados.nome || 'NÃO INFORMADO'}`,
-        '',
+
         `⚪ REGIÃO: ${dados.regiao || 'NÃO INFORMADA'}`,
-        '',
+
         `⚪ PLACA: ${dados.placa || 'NÃO INFORMADA'}`,
-        '',
+
         `🚚 DOCA: ${dados.doca || ''}`,
-        '',
+
         `⚪ CHEGADA: ${dados.chegada || 'NÃO INFORMADA'}`,
-        '',
+
         `⚪ ETA: ${dados.eta || 'NÃO INFORMADO'}`,
-        '',
+
         `⚪ CPT: ${dados.cpt || 'NÃO INFORMADO'}`
+        
     ];
     return linhas.join('\n');
 }
@@ -1294,7 +1496,6 @@ document.addEventListener('input', (e) => {
             const lista = await resp.json();
             cacheSugestoesMotoristas = lista;
 
-            // Se digitou a placa exata ou o nome exato, já preenche os demais campos automaticamente
             const exato = lista.find((m) =>
                 (campo === 'placa' && m.placa.toUpperCase() === valor) ||
                 (campo === 'nome' && m.nome.toUpperCase() === valor)
