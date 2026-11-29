@@ -49,6 +49,20 @@ class Motorista(db.Model):
             'regiao': self.regiao or ''
         }
 
+class LiberacaoPlg(db.Model):
+    __tablename__ = 'liberacoes_plg'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False, index=True)
+    cpf = db.Column(db.String(20), nullable=False, unique=True, index=True)
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'nome': self.nome or '',
+            'cpf': self.cpf or ''
+        }
+
 class Doca(db.Model):
     __tablename__ = 'docas'
     id = db.Column(db.Integer, primary_key=True)
@@ -202,6 +216,9 @@ def salvar_motorista_cadastro(nome, placa, regiao):
         )
         db.session.add(novo_motorista)
 
+def normalizar_cpf(cpf_str):
+    return ''.join(ch for ch in str(cpf_str or '') if ch.isdigit())
+
 def limpar_historicos_antigos():
     limite = datetime.utcnow() - timedelta(days=60)
     HistoricoDoca.query.filter(HistoricoDoca.data_registro < limite).delete()
@@ -326,6 +343,58 @@ def index():
 def outbound_page():
     docas_ocupadas = Doca.query.filter_by(status='OCUPADA').order_by(Doca.numero.asc()).all()
     return render_template('outbound.html', docas=docas_ocupadas)
+
+@app.route('/liberacao-plg')
+@login_required
+def liberacao_plg_page():
+    registros = LiberacaoPlg.query.order_by(LiberacaoPlg.atualizado_em.desc()).limit(30).all()
+    return render_template('liberacao_plg.html', registros=registros)
+
+@app.route('/api/liberacao-plg/salvar', methods=['POST'])
+@login_required
+def api_salvar_liberacao_plg():
+    data = request.get_json() or {}
+    nome_limpo = str(data.get('nome', '') or '').strip().upper()
+    cpf_limpo = normalizar_cpf(data.get('cpf', ''))
+
+    if not nome_limpo or not cpf_limpo:
+        return jsonify({'success': False, 'error': 'Nome e CPF são obrigatórios.'}), 400
+
+    registro = LiberacaoPlg.query.filter_by(cpf=cpf_limpo).first()
+    if registro:
+        registro.nome = nome_limpo
+        registro.atualizado_em = datetime.utcnow()
+    else:
+        registro = LiberacaoPlg(
+            nome=nome_limpo,
+            cpf=cpf_limpo,
+            atualizado_em=datetime.utcnow()
+        )
+        db.session.add(registro)
+
+    db.session.commit()
+    return jsonify({'success': True, 'registro': registro.to_dict()})
+
+@app.route('/api/liberacao-plg/buscar')
+@login_required
+def api_buscar_liberacao_plg():
+    termo = str(request.args.get('q', '') or '').strip().upper()
+    if len(termo) < 2:
+        return jsonify([])
+
+    digitos_cpf = normalizar_cpf(termo)
+    filtros = [LiberacaoPlg.nome.ilike(f'%{termo}%')]
+    if len(digitos_cpf) >= 2:
+        filtros.append(LiberacaoPlg.cpf.ilike(f'%{digitos_cpf}%'))
+
+    resultados = (
+        LiberacaoPlg.query
+        .filter(or_(*filtros))
+        .order_by(LiberacaoPlg.atualizado_em.desc())
+        .limit(10)
+        .all()
+    )
+    return jsonify([r.to_dict() for r in resultados])
 
 @app.route('/checklist')
 @login_required
