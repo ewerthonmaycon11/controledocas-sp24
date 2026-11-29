@@ -347,7 +347,13 @@ def outbound_page():
 @app.route('/liberacao-plg')
 @login_required
 def liberacao_plg_page():
-    registros = LiberacaoPlg.query.order_by(LiberacaoPlg.atualizado_em.desc()).limit(30).all()
+    try:
+        db.create_all()
+        registros = LiberacaoPlg.query.order_by(LiberacaoPlg.atualizado_em.desc()).limit(30).all()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Erro ao carregar liberacoes_plg: {e}")
+        registros = []
     return render_template('liberacao_plg.html', registros=registros)
 
 @app.route('/api/liberacao-plg/salvar', methods=['POST'])
