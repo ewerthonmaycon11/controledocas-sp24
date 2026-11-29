@@ -282,6 +282,13 @@ def index():
         termo_busca=q
     )
 
+
+@app.route('/outbound')
+@login_required
+def outbound_page():
+    docas_ocupadas = Doca.query.filter_by(status='OCUPADA').order_by(Doca.numero.asc()).all()
+    return render_template('outbound.html', docas=docas_ocupadas)
+
 @app.route('/checklist')
 @login_required
 def checklist_page():
