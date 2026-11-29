@@ -52,15 +52,17 @@
             <a href="{{ url_for('historico_page') }}" class="nav-item">
                 <span class="nav-icon">📜</span> Histórico de Saídas
             </a>
+            {% if current_user.is_authenticated %}
+            <a href="{{ url_for('liberacao_plg_page') }}" class="nav-item">
+                <span class="nav-icon">🪪</span> Liberação PLG
+            </a>
+            {% endif %}
             {% if current_user.is_authenticated and current_user.is_admin %}
             <a href="{{ url_for('admin_users') }}" class="nav-item">
                 <span class="nav-icon">👥</span> Gerenciar Usuários
             </a>
             <a href="{{ url_for('outbound_page') }}" class="nav-item">
                 <span class="nav-icon">🚀</span> Outbound
-            </a>
-            <a href="{{ url_for('liberacao_plg_page') }}" class="nav-item">
-                <span class="nav-icon">🪪</span> Liberação PLG
             </a>
             {% endif %}
         </nav>
@@ -87,3 +89,6 @@
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>
+```[cite: 10]
+
+Guarde este conteúdo como `templates/base.html` e envie para o seu repositório juntamente com o `app.py` e o `templates/liberacao_plg.html`[cite: 9, 10, 11].
