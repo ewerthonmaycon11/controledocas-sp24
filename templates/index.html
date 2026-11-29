@@ -40,6 +40,113 @@
         opacity: 0.6;
         cursor: wait;
     }
+
+    .dock-card.inoperante {
+        border-color: #f97316 !important;
+        background: linear-gradient(160deg, rgba(67, 28, 7, 0.94) 0%, rgba(28, 12, 4, 0.98) 100%) !important;
+        box-shadow: 0 0 24px rgba(249, 115, 22, 0.35) !important;
+    }
+
+    .status-light.inoperante {
+        background: #f97316 !important;
+        box-shadow: 0 0 16px #f97316, 0 0 32px rgba(249, 115, 22, 0.7) !important;
+    }
+
+    .dock-card.inoperante .status-text {
+        color: #fb923c !important;
+    }
+
+    .dock-header {
+        position: relative;
+    }
+
+    .doca-top-menu-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        margin-left: auto;
+    }
+
+    .btn-doca-options {
+        background: rgba(249, 115, 22, 0.18);
+        color: #fb923c;
+        border: 1px solid rgba(249, 115, 22, 0.5);
+        border-radius: 6px;
+        width: 24px;
+        height: 22px;
+        padding: 0;
+        font-size: 0.85rem;
+        font-weight: 900;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s ease;
+    }
+
+    .btn-doca-options:hover {
+        background: rgba(249, 115, 22, 0.35);
+        color: #fff;
+    }
+
+    .doca-options-dropdown {
+        display: none;
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        min-width: 175px;
+        background: #0f172a;
+        border: 1px solid rgba(249, 115, 22, 0.6);
+        border-radius: 8px;
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.9);
+        z-index: 9999;
+        overflow: hidden;
+    }
+
+    .doca-options-dropdown.open {
+        display: block;
+    }
+
+    .doca-option-item {
+        width: 100%;
+        padding: 8px 10px;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        color: #f8fafc;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-align: left;
+        cursor: pointer;
+        display: block;
+    }
+
+    .doca-option-item:last-child {
+        border-bottom: none;
+    }
+
+    .doca-option-item:hover {
+        background: rgba(249, 115, 22, 0.22);
+    }
+
+    .doca-option-item.opt-inoperante {
+        color: #fb923c;
+    }
+
+    .trocar-doca-box {
+        display: none;
+        margin-top: 8px;
+        padding: 8px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.95);
+        border: 1px solid rgba(249, 115, 22, 0.55);
+        text-align: left;
+    }
+
+    .trocar-doca-box.open {
+        display: block;
+    }
 </style>
 
 <!-- Barra de Pesquisa Global no Topo -->
@@ -100,16 +207,46 @@
 
 <section class="dock-grid" id="grid-hub">
     {% for doca in docas if doca.tipo == 'HUB' %}
-    <div class="dock-card {{ 'livre' if doca.status == 'LIVRE' else 'ocupada' }}" id="doca-card-{{ doca.numero }}" data-numero="{{ doca.numero }}" data-status="{{ doca.status }}">
+    <div class="dock-card {{ 'inoperante' if doca.status == 'INOPERANTE' else ('livre' if doca.status == 'LIVRE' else 'ocupada') }}" id="doca-card-{{ doca.numero }}" data-numero="{{ doca.numero }}" data-status="{{ doca.status }}">
         <div class="light-container">
             <div class="light-fixture"></div>
-            <div class="status-light {{ 'livre' if doca.status == 'LIVRE' else 'ocupada' }}" id="light-{{ doca.numero }}"></div>
+            <div class="status-light {{ 'inoperante' if doca.status == 'INOPERANTE' else ('livre' if doca.status == 'LIVRE' else 'ocupada') }}" id="light-{{ doca.numero }}"></div>
         </div>
 
         <div class="dock-header">
             <span class="dock-tag hub">HUB</span>
             <h3 class="dock-title">DOCA {{ doca.numero }}</h3>
+            {% if current_user.is_authenticated %}
+            <div class="doca-top-menu-wrap">
+                <button type="button" class="btn-doca-options" data-numero="{{ doca.numero }}" title="Opções da Doca {{ doca.numero }}">⋮</button>
+                <div class="doca-options-dropdown" id="menu-doca-{{ doca.numero }}">
+                    <button type="button" class="doca-option-item js-open-trocar-doca" data-numero="{{ doca.numero }}">
+                        🔄 Trocar Doca
+                    </button>
+                    <button type="button" class="doca-option-item opt-inoperante js-toggle-inoperante" id="opt-inoperante-{{ doca.numero }}" data-numero="{{ doca.numero }}">
+                        {{ '✅ Liberar Doca Inoperante' if doca.status == 'INOPERANTE' else '🚫 Doca Inoperante' }}
+                    </button>
+                </div>
+            </div>
+            {% endif %}
         </div>
+
+        {% if current_user.is_authenticated %}
+        <div class="trocar-doca-box" id="trocar-box-{{ doca.numero }}">
+            <label style="display:block; font-size:0.66rem; font-weight:800; color:#fb923c; margin-bottom:4px;">TROCAR PARA QUAL DOCA?</label>
+            <select id="select-destino-{{ doca.numero }}" class="select-destino-doca" data-origem="{{ doca.numero }}" style="width:100%; padding:6px; border-radius:6px; background:#090d16; color:#f8fafc; border:1px solid rgba(249,115,22,0.45); font-size:0.75rem; margin-bottom:6px;">
+                {% for d_opt in docas %}
+                    {% if d_opt.numero != doca.numero and d_opt.status != 'INOPERANTE' %}
+                    <option value="{{ d_opt.numero }}">Doca {{ d_opt.numero }} ({{ d_opt.tipo }}) - {{ d_opt.status }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            <div style="display:flex; gap:5px;">
+                <button type="button" class="js-confirm-trocar-doca" data-numero="{{ doca.numero }}" style="flex:1; padding:6px; border:none; border-radius:6px; background:#f97316; color:#090d16; font-weight:900; font-size:0.72rem; cursor:pointer;">Trocar</button>
+                <button type="button" class="js-cancel-trocar-doca" data-numero="{{ doca.numero }}" style="padding:6px 8px; border:1px solid rgba(255,255,255,0.2); border-radius:6px; background:transparent; color:#cbd5e1; font-size:0.72rem; cursor:pointer;">X</button>
+            </div>
+        </div>
+        {% endif %}
 
         <div class="dock-body">
             <div class="status-text" id="status-text-{{ doca.numero }}">
@@ -124,7 +261,9 @@
                  data-nome="{{ doca.nome or '' }}"
                  data-chegada="{{ doca.chegada or '' }}"
                  data-eta="{{ doca.eta or '' }}">
-                {% if doca.status == 'OCUPADA' %}
+                {% if doca.status == 'INOPERANTE' %}
+                    <span class="plate-placeholder" style="color: #fb923c; font-weight: 800;">🚫 DOCA BLOQUEADA / INOPERANTE</span>
+                {% elif doca.status == 'OCUPADA' %}
                     <span class="plate-label">PLACA:</span>
                     <span class="plate-value">{{ doca.placa if doca.placa else 'NÃO INFORMADA' }}</span>
                     <span class="destination-label" style="margin-top: 6px;">REGIÃO:</span>
@@ -148,7 +287,9 @@
 
             <div class="admin-controls" id="admin-controls-{{ doca.numero }}">
                 {% if current_user.is_authenticated %}
-                    {% if doca.status == 'LIVRE' %}
+                    {% if doca.status == 'INOPERANTE' %}
+                        <button type="button" class="btn-action js-toggle-inoperante" data-numero="{{ doca.numero }}" style="background: #f97316; color: #090d16; font-weight: 900;">Desbloquear Doca</button>
+                    {% elif doca.status == 'LIVRE' %}
                         <div class="plate-input-group form-atribuicao" id="form-{{ doca.numero }}" style="display: none; margin-top: 8px;">
                             <div style="display: flex; justify-content: flex-start; margin-bottom: 4px;">
                                 <button type="button" class="btn-paste-data" data-numero="{{ doca.numero }}" data-modo="input" title="Colar texto copiado">
@@ -232,16 +373,46 @@
 
 <section class="dock-grid" id="grid-soc">
     {% for doca in docas if doca.tipo == 'SOC' %}
-    <div class="dock-card {{ 'livre' if doca.status == 'LIVRE' else 'ocupada' }}" id="doca-card-{{ doca.numero }}" data-numero="{{ doca.numero }}" data-status="{{ doca.status }}">
+    <div class="dock-card {{ 'inoperante' if doca.status == 'INOPERANTE' else ('livre' if doca.status == 'LIVRE' else 'ocupada') }}" id="doca-card-{{ doca.numero }}" data-numero="{{ doca.numero }}" data-status="{{ doca.status }}">
         <div class="light-container">
             <div class="light-fixture"></div>
-            <div class="status-light {{ 'livre' if doca.status == 'LIVRE' else 'ocupada' }}" id="light-{{ doca.numero }}"></div>
+            <div class="status-light {{ 'inoperante' if doca.status == 'INOPERANTE' else ('livre' if doca.status == 'LIVRE' else 'ocupada') }}" id="light-{{ doca.numero }}"></div>
         </div>
 
         <div class="dock-header">
             <span class="dock-tag soc">SOC</span>
             <h3 class="dock-title">DOCA {{ doca.numero }}</h3>
+            {% if current_user.is_authenticated %}
+            <div class="doca-top-menu-wrap">
+                <button type="button" class="btn-doca-options" data-numero="{{ doca.numero }}" title="Opções da Doca {{ doca.numero }}">⋮</button>
+                <div class="doca-options-dropdown" id="menu-doca-{{ doca.numero }}">
+                    <button type="button" class="doca-option-item js-open-trocar-doca" data-numero="{{ doca.numero }}">
+                        🔄 Trocar Doca
+                    </button>
+                    <button type="button" class="doca-option-item opt-inoperante js-toggle-inoperante" id="opt-inoperante-{{ doca.numero }}" data-numero="{{ doca.numero }}">
+                        {{ '✅ Liberar Doca Inoperante' if doca.status == 'INOPERANTE' else '🚫 Doca Inoperante' }}
+                    </button>
+                </div>
+            </div>
+            {% endif %}
         </div>
+
+        {% if current_user.is_authenticated %}
+        <div class="trocar-doca-box" id="trocar-box-{{ doca.numero }}">
+            <label style="display:block; font-size:0.66rem; font-weight:800; color:#fb923c; margin-bottom:4px;">TROCAR PARA QUAL DOCA?</label>
+            <select id="select-destino-{{ doca.numero }}" class="select-destino-doca" data-origem="{{ doca.numero }}" style="width:100%; padding:6px; border-radius:6px; background:#090d16; color:#f8fafc; border:1px solid rgba(249,115,22,0.45); font-size:0.75rem; margin-bottom:6px;">
+                {% for d_opt in docas %}
+                    {% if d_opt.numero != doca.numero and d_opt.status != 'INOPERANTE' %}
+                    <option value="{{ d_opt.numero }}">Doca {{ d_opt.numero }} ({{ d_opt.tipo }}) - {{ d_opt.status }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            <div style="display:flex; gap:5px;">
+                <button type="button" class="js-confirm-trocar-doca" data-numero="{{ doca.numero }}" style="flex:1; padding:6px; border:none; border-radius:6px; background:#f97316; color:#090d16; font-weight:900; font-size:0.72rem; cursor:pointer;">Trocar</button>
+                <button type="button" class="js-cancel-trocar-doca" data-numero="{{ doca.numero }}" style="padding:6px 8px; border:1px solid rgba(255,255,255,0.2); border-radius:6px; background:transparent; color:#cbd5e1; font-size:0.72rem; cursor:pointer;">X</button>
+            </div>
+        </div>
+        {% endif %}
 
         <div class="dock-body">
             <div class="status-text" id="status-text-{{ doca.numero }}">
@@ -256,7 +427,9 @@
                  data-nome="{{ doca.nome or '' }}"
                  data-chegada="{{ doca.chegada or '' }}"
                  data-eta="{{ doca.eta or '' }}">
-                {% if doca.status == 'OCUPADA' %}
+                {% if doca.status == 'INOPERANTE' %}
+                    <span class="plate-placeholder" style="color: #fb923c; font-weight: 800;">🚫 DOCA BLOQUEADA / INOPERANTE</span>
+                {% elif doca.status == 'OCUPADA' %}
                     <span class="plate-label">PLACA:</span>
                     <span class="plate-value">{{ doca.placa if doca.placa else 'NÃO INFORMADA' }}</span>
                     <span class="destination-label" style="margin-top: 6px;">REGIÃO:</span>
@@ -280,7 +453,9 @@
 
             <div class="admin-controls" id="admin-controls-{{ doca.numero }}">
                 {% if current_user.is_authenticated %}
-                    {% if doca.status == 'LIVRE' %}
+                    {% if doca.status == 'INOPERANTE' %}
+                        <button type="button" class="btn-action js-toggle-inoperante" data-numero="{{ doca.numero }}" style="background: #f97316; color: #090d16; font-weight: 900;">Desbloquear Doca</button>
+                    {% elif doca.status == 'LIVRE' %}
                         <div class="plate-input-group form-atribuicao" id="form-{{ doca.numero }}" style="display: none; margin-top: 8px;">
                             <div style="display: flex; justify-content: flex-start; margin-bottom: 4px;">
                                 <button type="button" class="btn-paste-data" data-numero="{{ doca.numero }}" data-modo="input" title="Colar texto copiado">
