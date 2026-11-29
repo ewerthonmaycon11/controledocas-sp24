@@ -30,7 +30,7 @@
 
     .outbound-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
         gap: 1.15rem;
     }
 
@@ -64,6 +64,18 @@
         color: #f8fafc;
         letter-spacing: 0.5px;
         margin: 0;
+    }
+
+    .outbound-destino {
+        font-size: 1.2rem;
+        font-weight: 900;
+        color: #facc15;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        line-height: 1.2;
+        margin: -0.35rem 0 0 0;
+        text-shadow: 0 0 14px rgba(250, 204, 21, 0.28);
+        word-break: break-word;
     }
 
     .outbound-setor-badge {
@@ -143,7 +155,7 @@
 <div class="outbound-header">
     <div>
         <h2>OUTBOUND — CRONÔMETROS DE CPT</h2>
-        <p class="outbound-subtitle">Acompanhamento direto dos cronômetros de CPT por doca ocupada</p>
+        <p class="outbound-subtitle">Ordenado pelos cronômetros mais próximos de expirar primeiro</p>
     </div>
 </div>
 
@@ -154,6 +166,8 @@
             <h3 class="outbound-doca-num">DOCA {{ doca.numero }}</h3>
             <span class="outbound-setor-badge {{ 'hub' if doca.tipo == 'HUB' else 'soc' }}">{{ doca.tipo }}</span>
         </div>
+
+        <div class="outbound-destino">{{ doca.regiao or 'DESTINO NÃO INFORMADO' }}</div>
 
         <div class="outbound-timer-box">
             <span class="outbound-timer-label">CRONÔMETRO CPT</span>
@@ -176,12 +190,43 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    function escaparHtml(texto) {
+        return String(texto || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function obterTimestampCpt(cptStr) {
+        const limpo = (cptStr || '').trim();
+        if (!limpo) return Number.POSITIVE_INFINITY;
+        const dt = new Date(limpo);
+        return isNaN(dt.getTime()) ? Number.POSITIVE_INFINITY : dt.getTime();
+    }
+
     function formatarDuracao(diffMs) {
         const totalSegundos = Math.max(0, Math.floor(diffMs / 1000));
         const horas = Math.floor(totalSegundos / 3600);
         const minutos = Math.floor((totalSegundos % 3600) / 60);
         const segundos = totalSegundos % 60;
         return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}:${String(segundos).padStart(2, '0')}`;
+    }
+
+    function ordenarCardsExistentes() {
+        const grid = document.getElementById('outboundGrid');
+        if (!grid) return;
+        const cards = Array.from(grid.querySelectorAll('.outbound-card'));
+        if (cards.length <= 1) return;
+
+        cards.sort((a, b) => {
+            const tsA = obterTimestampCpt(a.getAttribute('data-cptdatetime'));
+            const tsB = obterTimestampCpt(b.getAttribute('data-cptdatetime'));
+            if (tsA !== tsB) return tsA - tsB;
+            return Number(a.getAttribute('data-doca')) - Number(b.getAttribute('data-doca'));
+        });
+
+        cards.forEach(card => grid.appendChild(card));
     }
 
     function atualizarCronometrosOutbound() {
@@ -224,16 +269,28 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        grid.innerHTML = docasOcupadas.map(doca => {
+        const ordenadas = [...docasOcupadas].sort((a, b) => {
+            const tsA = obterTimestampCpt(a.cpt_datetime);
+            const tsB = obterTimestampCpt(b.cpt_datetime);
+            if (tsA !== tsB) return tsA - tsB;
+            return Number(a.numero) - Number(b.numero);
+        });
+
+        grid.innerHTML = ordenadas.map(doca => {
             const tipoLower = (doca.tipo || 'SOC').toLowerCase() === 'hub' ? 'hub' : 'soc';
-            const cptDt = doca.cpt_datetime || '';
+            const cptDt = escaparHtml(doca.cpt_datetime || '');
+            const destino = escaparHtml(doca.regiao || 'DESTINO NÃO INFORMADO');
+            const cptTexto = escaparHtml(doca.cpt || 'NÃO INFORMADO');
+            const placaTexto = escaparHtml(doca.placa || 'S/P');
             const textoInicial = cptDt ? '--:--:--' : 'SEM CPT';
+
             return `
                 <div class="outbound-card" id="outbound-card-${doca.numero}" data-doca="${doca.numero}" data-cptdatetime="${cptDt}">
                     <div class="outbound-card-top">
                         <h3 class="outbound-doca-num">DOCA ${doca.numero}</h3>
-                        <span class="outbound-setor-badge ${tipoLower}">${doca.tipo}</span>
+                        <span class="outbound-setor-badge ${tipoLower}">${escaparHtml(doca.tipo)}</span>
                     </div>
+                    <div class="outbound-destino">${destino}</div>
                     <div class="outbound-timer-box">
                         <span class="outbound-timer-label">CRONÔMETRO CPT</span>
                         <div class="outbound-timer-value" id="outbound-timer-${doca.numero}" data-cptdatetime="${cptDt}">
@@ -241,8 +298,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
                     <div class="outbound-meta">
-                        <span>CPT: <strong>${doca.cpt || 'NÃO INFORMADO'}</strong></span>
-                        <span>Placa: <strong>${doca.placa || 'S/P'}</strong></span>
+                        <span>CPT: <strong>${cptTexto}</strong></span>
+                        <span>Placa: <strong>${placaTexto}</strong></span>
                     </div>
                 </div>
             `;
@@ -258,16 +315,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const todas = await resp.json();
             if (!Array.isArray(todas)) return;
 
-            const ocupadas = todas
-                .filter(d => d.status === 'OCUPADA')
-                .sort((a, b) => Number(a.numero) - Number(b.numero));
-
+            const ocupadas = todas.filter(d => d.status === 'OCUPADA');
             renderizarGridOutbound(ocupadas);
         } catch (err) {
             // Silencioso em oscilações de rede
         }
     }
 
+    ordenarCardsExistentes();
     atualizarCronometrosOutbound();
     setInterval(atualizarCronometrosOutbound, 1000);
     setInterval(sincronizarOutbound, 4000);
