@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .outbound-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .outbound-header h2 {
+        font-size: 1.05rem;
+        letter-spacing: 1.5px;
+        color: #f43f5e;
+        font-weight: 900;
+        margin: 0;
+        text-transform: uppercase;
+    }
+
+    .outbound-subtitle {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        margin: 0.25rem 0 0 0;
+    }
+
+    .outbound-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 1.15rem;
+    }
+
+    .outbound-card {
+        background: linear-gradient(160deg, rgba(26, 17, 28, 0.92) 0%, rgba(11, 15, 25, 0.96) 100%);
+        border: 1px solid rgba(244, 63, 94, 0.35);
+        border-radius: 16px;
+        padding: 1.25rem;
+        box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.8), 0 0 18px rgba(244, 63, 94, 0.12);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.85rem;
+    }
+
+    .outbound-card.vencido {
+        border-color: #f43f5e;
+        box-shadow: 0 0 26px rgba(244, 63, 94, 0.42);
+    }
+
+    .outbound-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .outbound-doca-num {
+        font-size: 1.45rem;
+        font-weight: 900;
+        color: #f8fafc;
+        letter-spacing: 0.5px;
+        margin: 0;
+    }
+
+    .outbound-setor-badge {
+        font-size: 0.7rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+        letter-spacing: 0.6px;
+    }
+
+    .outbound-setor-badge.hub {
+        background: rgba(56, 189, 248, 0.16);
+        color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .outbound-setor-badge.soc {
+        background: rgba(251, 191, 36, 0.16);
+        color: #fbbf24;
+        border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .outbound-timer-box {
+        background: rgba(15, 10, 18, 0.85);
+        border: 1px solid rgba(244, 63, 94, 0.45);
+        border-radius: 12px;
+        padding: 0.9rem 0.75rem;
+        text-align: center;
+    }
+
+    .outbound-timer-label {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        color: #fda4af;
+        text-transform: uppercase;
+        margin-bottom: 0.3rem;
+    }
+
+    .outbound-timer-value {
+        font-size: 2rem;
+        font-weight: 900;
+        color: #ff2a55;
+        letter-spacing: 1.5px;
+        line-height: 1.15;
+        text-shadow: 0 0 18px rgba(255, 42, 85, 0.45);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .outbound-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        color: #cbd5e1;
+        padding-top: 0.5rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .outbound-meta strong {
+        color: #f8fafc;
+    }
+
+    .outbound-empty {
+        background: linear-gradient(160deg, rgba(20, 31, 51, 0.85) 0%, rgba(10, 16, 28, 0.94) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 2.5rem 1.5rem;
+        text-align: center;
+        color: #94a3b8;
+        font-size: 0.9rem;
+    }
+</style>
+
+<div class="outbound-header">
+    <div>
+        <h2>OUTBOUND — CRONÔMETROS DE CPT</h2>
+        <p class="outbound-subtitle">Acompanhamento direto dos cronômetros de CPT por doca ocupada</p>
+    </div>
+</div>
+
+<div class="outbound-grid" id="outboundGrid">
+    {% for doca in docas %}
+    <div class="outbound-card" id="outbound-card-{{ doca.numero }}" data-doca="{{ doca.numero }}" data-cptdatetime="{{ doca.cpt_datetime or '' }}">
+        <div class="outbound-card-top">
+            <h3 class="outbound-doca-num">DOCA {{ doca.numero }}</h3>
+            <span class="outbound-setor-badge {{ 'hub' if doca.tipo == 'HUB' else 'soc' }}">{{ doca.tipo }}</span>
+        </div>
+
+        <div class="outbound-timer-box">
+            <span class="outbound-timer-label">CRONÔMETRO CPT</span>
+            <div class="outbound-timer-value" id="outbound-timer-{{ doca.numero }}" data-cptdatetime="{{ doca.cpt_datetime or '' }}">
+                {% if doca.cpt_datetime %}--:--:--{% else %}SEM CPT{% endif %}
+            </div>
+        </div>
+
+        <div class="outbound-meta">
+            <span>CPT: <strong>{{ doca.cpt or 'NÃO INFORMADO' }}</strong></span>
+            <span>Placa: <strong>{{ doca.placa or 'S/P' }}</strong></span>
+        </div>
+    </div>
+    {% else %}
+    <div class="outbound-empty" id="outboundEmpty">
+        Nenhuma doca ocupada com cronômetro de CPT no momento.
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    function formatarDuracao(diffMs) {
+        const totalSegundos = Math.max(0, Math.floor(diffMs / 1000));
+        const horas = Math.floor(totalSegundos / 3600);
+        const minutos = Math.floor((totalSegundos % 3600) / 60);
+        const segundos = totalSegundos % 60;
+        return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}:${String(segundos).padStart(2, '0')}`;
+    }
+
+    function atualizarCronometrosOutbound() {
+        const agora = new Date();
+        document.querySelectorAll('[id^="outbound-timer-"]').forEach(el => {
+            const docaNum = el.id.replace('outbound-timer-', '');
+            const card = document.getElementById(`outbound-card-${docaNum}`);
+            const cptStr = (el.getAttribute('data-cptdatetime') || '').trim();
+
+            if (!cptStr) {
+                el.textContent = 'SEM CPT';
+                if (card) card.classList.remove('vencido');
+                return;
+            }
+
+            const alvo = new Date(cptStr);
+            if (isNaN(alvo.getTime())) {
+                el.textContent = 'INVÁLIDO';
+                if (card) card.classList.remove('vencido');
+                return;
+            }
+
+            const diff = alvo - agora;
+            if (diff <= 0) {
+                el.textContent = 'EXPIRADO';
+                if (card) card.classList.add('vencido');
+            } else {
+                el.textContent = formatarDuracao(diff);
+                if (card) card.classList.remove('vencido');
+            }
+        });
+    }
+
+    function renderizarGridOutbound(docasOcupadas) {
+        const grid = document.getElementById('outboundGrid');
+        if (!grid) return;
+
+        if (!docasOcupadas.length) {
+            grid.innerHTML = `<div class="outbound-empty" id="outboundEmpty">Nenhuma doca ocupada com cronômetro de CPT no momento.</div>`;
+            return;
+        }
+
+        grid.innerHTML = docasOcupadas.map(doca => {
+            const tipoLower = (doca.tipo || 'SOC').toLowerCase() === 'hub' ? 'hub' : 'soc';
+            const cptDt = doca.cpt_datetime || '';
+            const textoInicial = cptDt ? '--:--:--' : 'SEM CPT';
+            return `
+                <div class="outbound-card" id="outbound-card-${doca.numero}" data-doca="${doca.numero}" data-cptdatetime="${cptDt}">
+                    <div class="outbound-card-top">
+                        <h3 class="outbound-doca-num">DOCA ${doca.numero}</h3>
+                        <span class="outbound-setor-badge ${tipoLower}">${doca.tipo}</span>
+                    </div>
+                    <div class="outbound-timer-box">
+                        <span class="outbound-timer-label">CRONÔMETRO CPT</span>
+                        <div class="outbound-timer-value" id="outbound-timer-${doca.numero}" data-cptdatetime="${cptDt}">
+                            ${textoInicial}
+                        </div>
+                    </div>
+                    <div class="outbound-meta">
+                        <span>CPT: <strong>${doca.cpt || 'NÃO INFORMADO'}</strong></span>
+                        <span>Placa: <strong>${doca.placa || 'S/P'}</strong></span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        atualizarCronometrosOutbound();
+    }
+
+    async function sincronizarOutbound() {
+        try {
+            const resp = await fetch('/api/docas', { cache: 'no-store' });
+            if (!resp.ok) return;
+            const todas = await resp.json();
+            if (!Array.isArray(todas)) return;
+
+            const ocupadas = todas
+                .filter(d => d.status === 'OCUPADA')
+                .sort((a, b) => Number(a.numero) - Number(b.numero));
+
+            renderizarGridOutbound(ocupadas);
+        } catch (err) {
+            // Silencioso em oscilações de rede
+        }
+    }
+
+    atualizarCronometrosOutbound();
+    setInterval(atualizarCronometrosOutbound, 1000);
+    setInterval(sincronizarOutbound, 4000);
+});
+</script>
+{% endblock %}
