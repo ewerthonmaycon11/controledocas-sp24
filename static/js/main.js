@@ -1188,3 +1188,134 @@ function formatarMensagemWhatsApp(dados) {
     ];
     return linhas.join('\n');
 }
+
+let cacheSugestoesMotoristas = [];
+let debounceMotoristaTimer = null;
+
+function fecharDropdownMotoristas() {
+    const existente = document.getElementById('motorista-autocomplete-dropdown');
+    if (existente) existente.remove();
+}
+
+function preencherCamposMotorista(numero, prefix, motorista) {
+    const nomeEl = document.getElementById(`${prefix}-nome-${numero}`);
+    const placaEl = document.getElementById(`${prefix}-placa-${numero}`);
+    const regiaoEl = document.getElementById(`${prefix}-regiao-${numero}`);
+
+    if (nomeEl && motorista.nome) nomeEl.value = motorista.nome;
+    if (placaEl && motorista.placa) placaEl.value = motorista.placa;
+    if (regiaoEl && motorista.regiao) regiaoEl.value = motorista.regiao;
+}
+
+function mostrarDropdownMotoristas(inputEl, numero, prefix, lista) {
+    fecharDropdownMotoristas();
+    if (!lista || !lista.length) return;
+
+    const rect = inputEl.getBoundingClientRect();
+    const dropdown = document.createElement('div');
+    dropdown.id = 'motorista-autocomplete-dropdown';
+    dropdown.style.cssText = `
+        position: fixed;
+        top: ${rect.bottom + 4}px;
+        left: ${rect.left}px;
+        width: ${Math.max(rect.width, 230)}px;
+        max-height: 210px;
+        overflow-y: auto;
+        background: #0f172a;
+        border: 1px solid rgba(56, 189, 248, 0.55);
+        border-radius: 10px;
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.85);
+        z-index: 999999;
+        font-family: Inter, sans-serif;
+    `;
+
+    lista.forEach((m) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.style.cssText = `
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 8px 10px;
+            color: #f8fafc;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        `;
+
+        item.innerHTML = `
+            <span style="font-size: 0.78rem; font-weight: 800; color: #38bdf8;">${m.placa} — ${m.nome}</span>
+            <span style="font-size: 0.68rem; color: #facc15; font-weight: 700;">DESTINO: ${m.regiao || 'NÃO INFORMADO'}</span>
+        `;
+
+        item.addEventListener('mouseenter', () => {
+            item.style.background = 'rgba(56, 189, 248, 0.14)';
+        });
+        item.addEventListener('mouseleave', () => {
+            item.style.background = 'transparent';
+        });
+
+        item.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            preencherCamposMotorista(numero, prefix, m);
+            fecharDropdownMotoristas();
+        });
+
+        dropdown.appendChild(item);
+    });
+
+    document.body.appendChild(dropdown);
+}
+
+document.addEventListener('input', (e) => {
+    const target = e.target;
+    if (!target || !target.id) return;
+
+    const match = target.id.match(/^(input|edit)-(nome|placa)-(\d+)$/);
+    if (!match) return;
+
+    const prefix = match[1];
+    const campo = match[2];
+    const numero = match[3];
+    const valor = target.value.trim().toUpperCase();
+
+    if (valor.length < 2) {
+        fecharDropdownMotoristas();
+        return;
+    }
+
+    clearTimeout(debounceMotoristaTimer);
+    debounceMotoristaTimer = setTimeout(async () => {
+        try {
+            const resp = await fetch(`/api/motoristas/buscar?q=${encodeURIComponent(valor)}`);
+            if (!resp.ok) return;
+            const lista = await resp.json();
+            cacheSugestoesMotoristas = lista;
+
+            // Se digitou a placa exata ou o nome exato, já preenche os demais campos automaticamente
+            const exato = lista.find((m) =>
+                (campo === 'placa' && m.placa.toUpperCase() === valor) ||
+                (campo === 'nome' && m.nome.toUpperCase() === valor)
+            );
+
+            if (exato) {
+                preencherCamposMotorista(numero, prefix, exato);
+                fecharDropdownMotoristas();
+                return;
+            }
+
+            mostrarDropdownMotoristas(target, numero, prefix, lista);
+        } catch (err) {
+            console.error('Erro ao buscar motoristas:', err);
+        }
+    }, 180);
+});
+
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('#motorista-autocomplete-dropdown') && !e.target.closest('.input-plate')) {
+        fecharDropdownMotoristas();
+    }
+});
